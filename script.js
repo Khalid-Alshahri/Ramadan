@@ -1,3 +1,4 @@
+
 function parseLocalDate(dateString) {
   const [year, month, day] = dateString.split("-").map(Number);
   return new Date(year, month - 1, day);
@@ -30,21 +31,13 @@ function showLockedMessage(day, reason, title) {
   modal.hidden = false;
 }
 
-function buildGates() {
+function buildGates(manualOpenDays) {
   const grid = document.querySelector(".gates-grid");
   const label = document.getElementById("current-day-label");
 
   if (!grid) return;
 
   const links = window.DOOR_LINKS || {};
-
-  /*
-    فتح يدوي:
-    الآن مفتوح: 1 و 2 و 3 فقط.
-    إذا أردت فتح الباب الرابع لاحقًا اجعلها:
-    const manualOpenDays = [1, 2, 3, 4];
-  */
-  const manualOpenDays = [1,2,3];
 
   if (label) {
     label.textContent = `الأبواب المفتوحة: ${manualOpenDays.join("، ")}`;
@@ -143,7 +136,42 @@ function initStartButton() {
   });
 }
 
-buildGates();
+let lastState = null;
+let updating = false;
+
+async function updateGates() {
+  if (updating) return;
+  updating = true;
+
+  try {
+    const response = await fetch(
+      "data/open-days.json?t=" + Date.now(),
+      { cache: "no-store" }
+    );
+
+    if (!response.ok) return;
+
+    const openDays = await response.json();
+
+    if (!Array.isArray(openDays)) return;
+
+    const state = JSON.stringify(openDays);
+
+    if (state !== lastState) {
+      buildGates(openDays);
+      lastState = state;
+    }
+  } catch (error) {
+    console.error(error);
+  } finally {
+    updating = false;
+  }
+}
+
+buildGates([]);
+updateGates();
+setInterval(updateGates, 1000);
+
 initModal();
 initIntroMode();
 initStartButton();
